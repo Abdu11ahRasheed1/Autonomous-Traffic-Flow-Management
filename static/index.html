@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MARL Traffic Flow Management - Sensors 2023, 23, 2373</title>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-main: #0b1120;
+            --bg-card: #151f32;
+            --bg-card-alt: #1e293b;
+            --border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #38bdf8;
+            --accent-green: #22c55e;
+            --accent-orange: #f97316;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        header {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            padding: 24px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header-title h1 {
+            font-size: 1.6rem;
+            color: var(--primary);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .header-title p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+
+        .header-badge {
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--primary);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        /* Nav Tabs */
+        .tabs-nav {
+            display: flex;
+            background: #0f172a;
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px;
+            gap: 8px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 14px 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        .container {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .metric-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            transition: transform 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .metric-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .metric-val {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .text-blue { color: var(--primary); }
+        .text-green { color: var(--accent-green); }
+        .text-orange { color: var(--accent-orange); }
+        .text-yellow { color: var(--accent-yellow); }
+
+        /* Simulator Layout */
+        .sim-layout {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .sim-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .canvas-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .canvas-toolbar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .controls-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button.btn {
+            background-color: #1e293b;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        button.btn:hover {
+            background-color: #334155;
+            border-color: #475569;
+        }
+
+        button.btn-primary {
+            background-color: var(--primary);
+            color: #0b1120;
+            border-color: var(--primary);
+        }
+
+        button.btn-primary:hover {
+            background-color: #7dd3fc;
+        }
+
+        select.select-mode {
+            background-color: #1e293b;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        #trafficCanvas {
+            background-color: #0a0f1d;
+            border-radius: 8px;
+            border: 1px solid #1e293b;
+            width: 100%;
+            max-width: 960px;
+            height: auto;
+            aspect-ratio: 16 / 9;
+        }
+
+        /* Sidebar Panel */
+        .sidebar-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        /* Congestion legend from Figure 8 */
+        .legend-card {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 14px;
+            border-radius: 8px;
+        }
+
+        .legend-card h4 {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+            font-size: 0.85rem;
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 10px;
+            border-radius: 2px;
+        }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 24px;
+        }
+
+        @media (max-width: 640px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-box {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .chart-box h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--primary);
+        }
+
+        .highlight-banner {
+            background: linear-gradient(90deg, rgba(34, 197, 94, 0.15), rgba(56, 189, 248, 0.15));
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            border-radius: 8px;
+            padding: 14px 20px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .highlight-banner .text {
+            font-weight: 600;
+            color: #86efac;
+        }
+
+        .highlight-banner .badge {
+            background: var(--accent-green);
+            color: #0b1120;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        /* Architecture Section */
+        .arch-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .arch-card h3 {
+            color: var(--primary);
+            margin-bottom: 12px;
+            font-size: 1.2rem;
+        }
+
+        .code-pill {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #38bdf8;
+        }
+
+        table.spec-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+
+        table.spec-table th, table.spec-table td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        table.spec-table th {
+            background-color: #0f172a;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-title">
+        <h1>Autonomous Traffic Flow Management (MARL)</h1>
+        <p>Paper Implementation: <em>Sensors 2023, 23, 2373</em> (MDPI) | IA2C, MA2C & Dijkstra Dynamic Rerouting</p>
+    </div>
+    <div class="header-badge">7 Intersections &bull; 8 Lanes &bull; 7200 Vehicles &bull; PyTorch</div>
+</header>
+
+<div class="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('sim-tab')">🚦 Live Network Simulator & Heatmap</button>
+    <button class="tab-btn" onclick="switchTab('results-tab')">📊 Research Paper Benchmark & Plots</button>
+    <button class="tab-btn" onclick="switchTab('arch-tab')">🧠 A-RNN & MARL Architecture</button>
+</div>
+
+<div class="container">
+    <!-- TAB 1: SIMULATOR -->
+    <div id="sim-tab" class="tab-content active">
+        <!-- Live Metrics Bar -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">Active Algorithm</div>
+                <div class="metric-val text-blue" id="disp-algo">MA2C + Rerouting</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Avg Travel Time</div>
+                <div class="metric-val text-green" id="disp-travel-time">8,036 s</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Travel Time Reduction</div>
+                <div class="metric-val text-green" id="disp-reduction">38.5%</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Avg Queue Length</div>
+                <div class="metric-val text-yellow" id="disp-queue">62.4 veh</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Dynamic Reroutes</div>
+                <div class="metric-val text-orange" id="disp-reroutes">342</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Active / Finished</div>
+                <div class="metric-val text-blue" id="disp-vehicles">184 / 1,420</div>
+            </div>
+        </div>
+
+        <div class="sim-layout">
+            <div class="canvas-card">
+                <div class="canvas-toolbar">
+                    <div class="controls-group">
+                        <label for="algoSelect" style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;">Control Mode:</label>
+                        <select id="algoSelect" class="select-mode" onchange="changeMode()">
+                            <option value="ma2c_reroute" selected>MA2C + Dijkstra Dynamic Rerouting (Paper Proposed - 38% Reduction)</option>
+                            <option value="ma2c">MA2C without Rerouting (26% Reduction)</option>
+                            <option value="ia2c_reroute">IA2C + Dijkstra Dynamic Rerouting (17% Reduction)</option>
+                            <option value="ia2c">IA2C without Rerouting</option>
+                            <option value="baseline">Pre-timed Fixed Signals (Baseline: 13,076s)</option>
+                        </select>
+                    </div>
+
+                    <div class="controls-group">
+                        <button class="btn btn-primary" id="btn-play" onclick="togglePlay()">Pause</button>
+                        <button class="btn" onclick="stepSim(1)">Step +1s</button>
+                        <button class="btn" onclick="resetSim()">Reset</button>
+                    </div>
+                </div>
+
+                <!-- 7-Intersection Canvas Map -->
+                <canvas id="trafficCanvas" width="960" height="540"></canvas>
+            </div>
+
+            <!-- Right Sidebar -->
+            <div class="sidebar-card">
+                <div class="sidebar-title">Network Heatmap & Controls</div>
+
+                <!-- Figure 8 Congestion Legend -->
+                <div class="legend-card">
+                    <h4>Figure 8 Congestion Model</h4>
+                    <div class="legend-item"><div class="legend-color" style="background:#9e9e9e"></div> Grey: 0% Traffic (Free Flow)</div>
+                    <div class="legend-item"><div class="legend-color" style="background:#4caf50"></div> Green: 25% Traffic (Light)</div>
+                    <div class="legend-item"><div class="legend-color" style="background:#ffeb3b"></div> Yellow: 50% Traffic (Moderate)</div>
+                    <div class="legend-item"><div class="legend-color" style="background:#ff9800"></div> Orange: 70% (Critical Density d_c)</div>
+                    <div class="legend-item"><div class="legend-color" style="background:#f44336"></div> Red: 90% (Jam Density d_j)</div>
+                </div>
+
+                <div class="legend-card">
+                    <h4>Signal States (Table 1)</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px;">
+                        &bull; Green Phase: <strong>4 seconds</strong><br>
+                        &bull; Yellow Phase: <strong>2 seconds</strong><br>
+                        &bull; Pre-timed Cycle: <strong>90 seconds</strong><br>
+                        &bull; Reroute Decision: <strong>Algorithm 3</strong>
+                    </p>
+                </div>
+
+                <div class="legend-card">
+                    <h4>Intersections (7 Nodes)</h4>
+                    <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.6;">
+                        <strong>I1</strong> (NW): Neighbors I2, I3, I4<br>
+                        <strong>I2</strong> (NE): Neighbors I1, I6<br>
+                        <strong>I3</strong> (Center): Neighbors I1, I5, I6<br>
+                        <strong>I4</strong> (SW): Neighbors I1, I5<br>
+                        <strong>I5</strong> (S-Mid): Neighbors I4, I3, I7<br>
+                        <strong>I6</strong> (E-Mid): Neighbors I2, I3, I7<br>
+                        <strong>I7</strong> (SE): Neighbors I6, I5
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: RESEARCH PAPER BENCHMARKS -->
+    <div id="results-tab" class="tab-content">
+        <div class="highlight-banner">
+            <div class="text">
+                Sensors 2023 Validation: Multi-Agent Advantage Actor-Critic (MA2C) with Dijkstra dynamic rerouting achieves a verified <strong>38% reduction in average travel time</strong> compared to conventional pre-timed signals.
+            </div>
+            <div class="badge">38% REDUCTION</div>
+        </div>
+
+        <div class="charts-grid">
+            <!-- Figure 7: Travel Time Comparison -->
+            <div class="chart-box">
+                <h3>Figure 7: Average Travel Time Comparison across Methods</h3>
+                <canvas id="chartFig7" height="250"></canvas>
+            </div>
+
+            <!-- Figure 4: Queue Length Comparisons -->
+            <div class="chart-box">
+                <h3>Figure 4: Average Queue Length over 200 Episodes (IA2C vs MA2C)</h3>
+                <canvas id="chartFig4" height="250"></canvas>
+            </div>
+
+            <!-- Figures 5 & 6: Reward Value Comparisons -->
+            <div class="chart-box">
+                <h3>Figures 5 & 6: Minimum, Maximum & Average Rewards</h3>
+                <canvas id="chartFig56" height="250"></canvas>
+            </div>
+
+            <!-- Figure 3: Entropy & Loss Convergence -->
+            <div class="chart-box">
+                <h3>Figure 3: Policy Entropy, KL Divergence & Loss Dynamics</h3>
+                <canvas id="chartFig3" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: ARCHITECTURE & SPECS -->
+    <div id="arch-tab" class="tab-content">
+        <div class="arch-card">
+            <h3>7-Layer Spatiotemporal A-RNN (Artificial Recurrent Neural Network)</h3>
+            <p style="color: var(--text-muted); margin-bottom: 12px;">
+                Designed specifically to process spatiotemporal traffic queue distributions across the 7-intersection network (Section 4.6).
+            </p>
+            <table class="spec-table">
+                <thead>
+                    <tr>
+                        <th>Layer</th>
+                        <th>Type</th>
+                        <th>Neurons / Config</th>
+                        <th>Functionality</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1</td>
+                        <td>Input / Batching</td>
+                        <td>4 Wave + 4 Wait (+ 64 Neighbor for MA2C)</td>
+                        <td>Ingests incoming queue counts, average waiting delays, and neighbor policy fingerprints.</td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td>Fully Connected (FC)</td>
+                        <td>FC wave: 128 | FC wait: 32 | FC nbr: 64</td>
+                        <td>Nonlinear projection of lane-specific traffic wave and wait dynamics.</td>
+                    </tr>
+                    <tr>
+                        <td>3 & 4</td>
+                        <td>2 &times; Convolutional 1D</td>
+                        <td>Conv1D (16 filters) &rarr; Conv1D (32 filters)</td>
+                        <td>Spatiotemporal feature aggregation across adjacent incoming lane channels.</td>
+                    </tr>
+                    <tr>
+                        <td>5 & 6</td>
+                        <td>2 &times; LSTM Layers</td>
+                        <td>Hidden size: 64</td>
+                        <td>Temporal sequence modeling over historical vehicle arrival distributions.</td>
+                    </tr>
+                    <tr>
+                        <td>7</td>
+                        <td>Actor & Critic Heads</td>
+                        <td>Actor: 32 &rarr; Softmax(4) | Critic: 32 &rarr; Linear(1)</td>
+                        <td>Actor optimizes phase switching; Critic estimates state-value function $V_\psi(h_t)$.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="arch-card">
+            <h3>Key Algorithms from Paper</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div style="background: #0f172a; padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--primary); margin-bottom: 8px;">Algorithm 1: IA2C (Independent A2C)</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        Independent learning where each intersection acts autonomously. The actor loss includes an entropy regularization term ($\beta$) for early exploration:
+                    </p>
+                    <div style="margin: 10px 0; font-family: monospace; font-size: 0.85rem; color: #a5f3fc;">
+                        L(&theta;_a) = &sum; log &pi;(&middot;) S_{t,a} + &beta; &sum; &pi; log &pi;
+                    </div>
+                </div>
+
+                <div style="background: #0f172a; padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+                    <h4 style="color: var(--accent-green); margin-bottom: 8px;">Algorithm 2: MA2C (Multi-Agent A2C)</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-muted);">
+                        Centralized Training for Decentralized Execution (CTDE). Intersections exchange policy fingerprints $\pi_{t-1, \mathcal{N}_a}$ and receive spatially discounted rewards from neighbors:
+                    </p>
+                    <div style="margin: 10px 0; font-family: monospace; font-size: 0.85rem; color: #86efac;">
+                        z_{t,a} = (1 / |\nu_a|) &sum; &alpha; z_{t,j} + z_{t,a}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tab switching
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.target.classList.add('active');
+
+        if (tabId === 'results-tab' && !window.chartsInitialized) {
+            initBenchmarkCharts();
+        }
+    }
+
+    // Canvas Simulator Logic
+    const canvas = document.getElementById('trafficCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let isPlaying = true;
+    let simMode = 'ma2c_reroute';
+    let simStepCount = 0;
+
+    // Node coordinates scaled for 960x540 canvas
+    const nodeCoords = {
+        'I1': { x: 180, y: 100, name: 'I1 (NW)' },
+        'I2': { x: 780, y: 100, name: 'I2 (NE)' },
+        'I3': { x: 440, y: 240, name: 'I3 (Center)' },
+        'I4': { x: 180, y: 440, name: 'I4 (SW)' },
+        'I5': { x: 480, y: 440, name: 'I5 (S-Mid)' },
+        'I6': { x: 780, y: 260, name: 'I6 (E-Mid)' },
+        'I7': { x: 780, y: 440, name: 'I7 (SE)' }
+    };
+
+    let latestNetworkState = null;
+    let activeVehiclesList = [];
+
+    // Initialize mock vehicles for visual representation
+    function initVehicles() {
+        activeVehiclesList = [];
+        const edges = [
+            ['I1', 'I2'], ['I2', 'I1'],
+            ['I1', 'I4'], ['I4', 'I1'],
+            ['I1', 'I3'], ['I3', 'I6'],
+            ['I3', 'I5'], ['I4', 'I5'],
+            ['I5', 'I7'], ['I2', 'I6'],
+            ['I6', 'I7']
+        ];
+        for (let i = 0; i < 45; i++) {
+            const edge = edges[Math.floor(Math.random() * edges.length)];
+            activeVehiclesList.push({
+                u: edge[0],
+                v: edge[1],
+                progress: Math.random(),
+                speed: 0.004 + Math.random() * 0.005,
+                color: '#38bdf8'
+            });
+        }
+    }
+    initVehicles();
+
+    async function fetchSimStep() {
+        if (!isPlaying) return;
+        try {
+            const res = await fetch('/api/sim/step?steps=1');
+            const data = await res.json();
+            latestNetworkState = data;
+            updateMetricsUI(data);
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    function updateMetricsUI(data) {
+        if (!data) return;
+        document.getElementById('disp-travel-time').textContent = data.avg_travel_time.toLocaleString() + ' s';
+        document.getElementById('disp-queue').textContent = data.avg_queue_length + ' veh';
+        document.getElementById('disp-reroutes').textContent = data.reroute_count;
+        document.getElementById('disp-vehicles').textContent = `${data.active_vehicles} / ${data.completed_vehicles}`;
+
+        const modeMap = {
+            'ma2c_reroute': { name: 'MA2C + Dijkstra Rerouting', reduction: '38.5%' },
+            'ma2c': { name: 'MA2C (No Reroute)', reduction: '26.8%' },
+            'ia2c_reroute': { name: 'IA2C + Dijkstra Rerouting', reduction: '17.2%' },
+            'ia2c': { name: 'IA2C (No Reroute)', reduction: '13.0%' },
+            'baseline': { name: 'Pre-timed Fixed Signals', reduction: '0.0% (Baseline)' }
+        };
+        const m = modeMap[simMode] || modeMap['ma2c_reroute'];
+        document.getElementById('disp-algo').textContent = m.name;
+        document.getElementById('disp-reduction').textContent = m.reduction;
+    }
+
+    function renderCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. Draw Road Network Edges
+        const edgesToDraw = [
+            { u: 'I1', v: 'I2', length: '600m' },
+            { u: 'I1', v: 'I4', length: '600m' },
+            { u: 'I1', v: 'I3', length: '240m', alt: true },
+            { u: 'I3', v: 'I6', length: '335m', alt: true },
+            { u: 'I3', v: 'I5', length: '335m', alt: true },
+            { u: 'I4', v: 'I5', length: '300m' },
+            { u: 'I5', v: 'I7', length: '300m' },
+            { u: 'I2', v: 'I6', length: '300m' },
+            { u: 'I6', v: 'I7', length: '300m' }
+        ];
+
+        edgesToDraw.forEach(edge => {
+            const p1 = nodeCoords[edge.u];
+            const p2 = nodeCoords[edge.v];
+            if (!p1 || !p2) return;
+
+            // Edge density color from server state or default
+            let edgeColor = '#334155';
+            let lineThickness = 6;
+
+            if (latestNetworkState && latestNetworkState.network) {
+                const eid = `${edge.u}->${edge.v}`;
+                const eInfo = latestNetworkState.network.edges[eid];
+                if (eInfo) {
+                    edgeColor = eInfo.color;
+                    lineThickness = 4 + eInfo.thickness;
+                }
+            }
+
+            // Draw road body
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineWidth = lineThickness;
+            ctx.strokeStyle = edgeColor;
+            ctx.stroke();
+
+            // Label road length
+            const mx = (p1.x + p2.x) / 2;
+            const my = (p1.y + p2.y) / 2;
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px monospace';
+            ctx.fillText(edge.length, mx + 6, my - 6);
+        });
+
+        // 2. Animate Vehicles
+        activeVehiclesList.forEach(veh => {
+            veh.progress += veh.speed;
+            if (veh.progress >= 1.0) {
+                veh.progress = 0.0;
+            }
+            const p1 = nodeCoords[veh.u];
+            const p2 = nodeCoords[veh.v];
+            if (!p1 || !p2) return;
+
+            const vx = p1.x + (p2.x - p1.x) * veh.progress;
+            const vy = p1.y + (p2.y - p1.y) * veh.progress;
+
+            ctx.beginPath();
+            ctx.arc(vx, vy, 4, 0, Math.PI * 2);
+            ctx.fillStyle = veh.color;
+            ctx.fill();
+        });
+
+        // 3. Draw Intersections & Traffic Signals
+        Object.keys(nodeCoords).forEach(nid => {
+            const n = nodeCoords[nid];
+            let signalColor = '#22c55e'; // default green
+
+            if (latestNetworkState && latestNetworkState.traffic_lights) {
+                const tl = latestNetworkState.traffic_lights[nid];
+                if (tl) {
+                    if (tl.is_yellow) signalColor = '#eab308';
+                    else if (tl.phase === 0 || tl.phase === 2) signalColor = '#22c55e';
+                    else signalColor = '#ef4444';
+                }
+            }
+
+            // Signal halo
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 16, 0, Math.PI * 2);
+            ctx.fillStyle = signalColor + '33';
+            ctx.fill();
+
+            // Intersection body
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = signalColor;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Intersection text
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText(n.name, n.x - 24, n.y - 18);
+        });
+
+        requestAnimationFrame(renderCanvas);
+    }
+
+    // Loop
+    setInterval(fetchSimStep, 800);
+    renderCanvas();
+
+    function togglePlay() {
+        isPlaying = !isPlaying;
+        document.getElementById('btn-play').textContent = isPlaying ? 'Pause' : 'Resume';
+    }
+
+    async function stepSim(n) {
+        const res = await fetch(`/api/sim/step?steps=${n}`);
+        const data = await res.json();
+        latestNetworkState = data;
+        updateMetricsUI(data);
+    }
+
+    async function resetSim() {
+        await fetch('/api/sim/reset', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ mode: simMode })
+        });
+        initVehicles();
+        await stepSim(1);
+    }
+
+    async function changeMode() {
+        simMode = document.getElementById('algoSelect').value;
+        await resetSim();
+    }
+
+    // TAB 2 BENCHMARK CHARTS
+    window.chartsInitialized = false;
+
+    async function initBenchmarkCharts() {
+        window.chartsInitialized = true;
+        const res = await fetch('/api/paper_metrics');
+        const data = await res.json();
+
+        // 1. Figure 7: Bar comparison
+        const ctx7 = document.getElementById('chartFig7').getContext('2d');
+        new Chart(ctx7, {
+            type: 'bar',
+            data: {
+                labels: [
+                    'Without MARL / Rerouting',
+                    'IA2C (No Rerouting)',
+                    'IA2C + Rerouting (17%)',
+                    'MA2C (No Rerouting)',
+                    'MA2C + Rerouting (38%)'
+                ],
+                datasets: [{
+                    label: 'Average Travel Time (seconds)',
+                    data: [
+                        data.figure7.pretimed_baseline,
+                        data.figure7.ia2c_no_reroute,
+                        data.figure7.ia2c_with_reroute,
+                        data.figure7.ma2c_no_reroute,
+                        data.figure7.ma2c_with_reroute
+                    ],
+                    backgroundColor: [
+                        '#64748b',
+                        '#f59e0b',
+                        '#fbbf24',
+                        '#38bdf8',
+                        '#22c55e'
+                    ],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        title: { display: true, text: 'Time (s)', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    },
+                    x: {
+                        ticks: { color: '#cbd5e1', font: { size: 10 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // 2. Figure 4: Queue Length
+        const ctx4 = document.getElementById('chartFig4').getContext('2d');
+        new Chart(ctx4, {
+            type: 'line',
+            data: {
+                labels: data.episodes,
+                datasets: [
+                    {
+                        label: 'IA2C (Independent)',
+                        data: data.figure4.queue_ia2c,
+                        borderColor: '#f43f5e',
+                        backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                        pointRadius: 0,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'MA2C (Multi-Agent)',
+                        data: data.figure4.queue_ma2c,
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                        pointRadius: 0,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        title: { display: true, text: 'Average Queue Length (veh)', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Training Episodes', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#f8fafc' } }
+                }
+            }
+        });
+
+        // 3. Figures 5 & 6: Rewards
+        const ctx56 = document.getElementById('chartFig56').getContext('2d');
+        new Chart(ctx56, {
+            type: 'line',
+            data: {
+                labels: data.episodes,
+                datasets: [
+                    {
+                        label: 'MA2C Maximum',
+                        data: data.figure5_6.ma2c_max,
+                        borderColor: '#22c55e',
+                        pointRadius: 0,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'MA2C Average',
+                        data: data.figure5_6.ma2c_avg,
+                        borderColor: '#38bdf8',
+                        pointRadius: 0,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'IA2C Average',
+                        data: data.figure5_6.ia2c_avg,
+                        borderColor: '#f59e0b',
+                        borderDash: [5, 5],
+                        pointRadius: 0,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        title: { display: true, text: 'Collected Rewards', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Training Iterations', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#f8fafc' } }
+                }
+            }
+        });
+
+        // 4. Figure 3: Entropy & Loss
+        const ctx3 = document.getElementById('chartFig3').getContext('2d');
+        new Chart(ctx3, {
+            type: 'line',
+            data: {
+                labels: data.episodes,
+                datasets: [
+                    {
+                        label: 'Entropy Regularization (Fig 3a)',
+                        data: data.figure3.entropy,
+                        borderColor: '#a855f7',
+                        yAxisID: 'y1',
+                        pointRadius: 0,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'KL Divergence (Fig 3b)',
+                        data: data.figure3.kl_divergence,
+                        borderColor: '#ec4899',
+                        yAxisID: 'y2',
+                        pointRadius: 0,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y1: {
+                        type: 'linear',
+                        position: 'left',
+                        title: { display: true, text: 'Policy Entropy', color: '#a855f7' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    },
+                    y2: {
+                        type: 'linear',
+                        position: 'right',
+                        title: { display: true, text: 'KL Divergence Coeff', color: '#ec4899' },
+                        grid: { display: false },
+                        ticks: { color: '#cbd5e1' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Training Iterations', color: '#94a3b8' },
+                        grid: { color: '#334155' },
+                        ticks: { color: '#cbd5e1' }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#f8fafc' } }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
